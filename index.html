@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Stick Fighter</title>
+
+<style>
+body {
+  background: #111;
+  color: white;
+  text-align: center;
+  font-family: Arial;
+}
+.bar {
+  width: 90%;
+  max-width: 700px;
+  height: 15px;
+  background: #555;
+  margin: 5px auto;
+}
+.health {
+  height: 100%;
+  background: lime;
+}
+.ring {
+  width: 90%;
+  max-width: 700px;
+  height: 320px;
+  border: 3px solid white;
+  margin: auto;
+  position: relative;
+  background: #333;
+}
+.fighter {
+  position: absolute;
+  bottom: 20px;
+  width: 80px;
+  height: 160px;
+}
+.head {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: white;
+  margin: auto;
+}
+.body {
+  width: 6px;
+  height: 60px;
+  background: white;
+  margin: auto;
+}
+.arm, .leg {
+  background: white;
+  position: absolute;
+}
+.arm {
+  width: 40px;
+  height: 4px;
+  top: 50px;
+}
+.leg {
+  width: 4px;
+  height: 40px;
+  bottom: 0;
+}
+#p1 { left: 100px; }
+#p2 { right: 100px; transform: scaleX(-1); }
+
+.punch { animation: punch .2s; }
+.kick { animation: kick .3s; }
+.jump { animation: jump .4s; }
+.block { background: yellow !important; }
+.ko { animation: ko .6s forwards; }
+
+@keyframes punch { 50% { transform: translateX(20px); } }
+@keyframes kick { 50% { transform: translateX(30px); } }
+@keyframes jump { 50% { transform: translateY(-60px); } }
+@keyframes ko {
+  to { transform: rotate(90deg) translateY(100px); opacity:0; }
+}
+
+button {
+  padding: 10px;
+  margin: 4px;
+  font-size: 14px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🥊 Stick Fighter</h1>
+<h2 id="result" style="display:none;"></h2>
+
+<h3>Round: <span id="round">1</span> / 3</h3>
+<h3>Score: <span id="score1">0</span> - <span id="score2">0</span></h3>
+
+<div class="bar"><div id="hp1" class="health"></div></div>
+<div class="bar"><div id="hp2" class="health"></div></div>
+
+<div class="ring">
+  <div id="p1" class="fighter">
+    <div class="head"></div><div class="body"></div>
+    <div class="arm"></div><div class="leg"></div>
+  </div>
+  <div id="p2" class="fighter">
+    <div class="head"></div><div class="body"></div>
+    <div class="arm"></div><div class="leg"></div>
+  </div>
+</div>
+
+<h3>Controls</h3>
+<button onclick="doMove('punch')">👊 Punch (F)</button>
+<button onclick="doMove('kick')">🦵 Kick (G)</button>
+<button onclick="doMove('jump')">⬆️ Jump (Space)</button>
+<button onclick="doMove('block')">🛡️ Block (B)</button>
+<button onclick="doMove('special')">💥 Special (H)</button>
+<button onclick="restart()">🔄 Restart</button>
+
+<script>
+let hp1 = 100, hp2 = 100;
+let block1 = false, block2 = false;
+let gameOver = false;
+let round = 1;
+let score1 = 0, score2 = 0;
+
+const p1 = document.getElementById("p1");
+const p2 = document.getElementById("p2");
+const bar1 = document.getElementById("hp1");
+const bar2 = document.getElementById("hp2");
+const resultText = document.getElementById("result");
+
+bar1.style.width = bar2.style.width = "100%";
+
+/* SOUND */
+function sound(freq) {
+  const a = new AudioContext();
+  const o = a.createOscillator();
+  o.frequency.value = freq;
+  o.connect(a.destination);
+  o.start();
+  o.stop(a.currentTime + 0.1);
+}
+
+/* PLAYER MOVE */
+function doMove(type) {
+  if (gameOver) return;
+  handleMove(type, 1);
+}
+
+/* CORE LOGIC */
+function handleMove(type, player) {
+  if (gameOver) return;
+
+  const me = player === 1 ? p1 : p2;
+  const enemyBar = player === 1 ? bar2 : bar1;
+  const enemyBlocked = player === 1 ? block2 : block1;
+
+  if (type === "punch") {
+    me.classList.add("punch");
+    let dmg = enemyBlocked ? 3 : 8;
+    player === 1 ? hp2 -= dmg : hp1 -= dmg;
+    enemyBar.style.width = (player === 1 ? hp2 : hp1) + "%";
+    sound(300);
+    setTimeout(() => me.classList.remove("punch"), 200);
+  }
+
+  if (type === "kick") {
+    me.classList.add("kick");
+    let dmg = enemyBlocked ? 5 : 15;
+    player === 1 ? hp2 -= dmg : hp1 -= dmg;
+    enemyBar.style.width = (player === 1 ? hp2 : hp1) + "%";
+    sound(400);
+    setTimeout(() => me.classList.remove("kick"), 300);
+  }
+
+  if (type === "jump") {
+    me.classList.add("jump");
+    setTimeout(() => me.classList.remove("jump"), 400);
+  }
+
+  if (type === "block") {
+    player === 1 ? block1 = true : block2 = true;
+    me.classList.add("block");
+    setTimeout(() => {
+      player === 1 ? block1 = false : block2 = false;
+      me.classList.remove("block");
+    }, 800);
+  }
+
+  if (type === "special") {
+    me.classList.add("kick");
+    player === 1 ? hp2 -= 25 : hp1 -= 25;
+    enemyBar.style.width = (player === 1 ? hp2 : hp1) + "%";
+    sound(600);
+    setTimeout(() => me.classList.remove("kick"), 300);
+  }
+
+  checkWin();
+}
+
+/* CHECK WIN */
+function checkWin() {
+  if (hp1 <= 0 || hp2 <= 0) {
+    gameOver = true;
+    if (hp2 <= 0) {
+      p2.classList.add("ko");
+      score1++;
+      resultText.textContent = "🎉 You Won!";
+    } else {
+      p1.classList.add("ko");
+      score2++;
+      resultText.textContent = "❌ You Lost!";
+    }
+    resultText.style.display = "block";
+
+    setTimeout(() => {
+      if (round < 3) {
+        round++;
+        resetRound();
+      } else {
+        resultText.textContent += " 🏆 Match Over!";
+      }
+    }, 2000);
+  }
+}
+
+/* RESET ROUND */
+function resetRound() {
+  hp1 = hp2 = 100;
+  bar1.style.width = bar2.style.width = "100%";
+  p1.classList.remove("ko");
+  p2.classList.remove("ko");
+  resultText.style.display = "none";
+  gameOver = false;
+}
+
+/* RESTART */
+function restart() {
+  round = 1;
+  score1 = score2 = 0;
+  resetRound();
+}
+
+/* KEYBOARD */
+document.addEventListener("keydown", e => {
+  if (e.repeat) return;
+  if (e.key === "f") doMove("punch");
+  if (e.key === "g") doMove("kick");
+  if (e.key === "b") doMove("block");
+  if (e.key === "h") doMove("special");
+  if (e.key === " ") { e.preventDefault(); doMove("jump"); }
+});
+
+/* ---------- AI AUTO PUNCH ---------- */
+setInterval(() => {
+  if (gameOver) return;
+  if (Math.random() < 0.6) {
+    handleMove("punch", 2);
+  }
+}, 1000);
+</script>
+
+</body>
+</html>
+
